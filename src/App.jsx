@@ -3,6 +3,8 @@ import { Navbar } from './components/Navbar';
 import { ScannerTab } from './components/ScannerTab';
 import { LibraryTab } from './components/LibraryTab';
 import { StatsTab } from './components/StatsTab';
+import { DemoButton } from './components/DemoLibrary';
+import { InstallPrompt } from './components/InstallPrompt';
 import { getSavedBooks, saveBookToLibrary } from './services/isbnService';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -39,6 +41,16 @@ export default function App() {
                 onBookSaved={handleBookSaved}
                 onSwitchToLibrary={() => setActiveTab('library')}
               />
+              <InstallPrompt />
+              {books.length === 0 && (
+                <div className="max-w-3xl mx-auto mt-5 text-center space-y-2">
+                  <p className="text-xs text-zinc-500">Nemáš po ruce knížku? Prohlédni si appku s ukázkovými knihami.</p>
+                  <DemoButton
+                    books={books}
+                    setBooks={(b) => { setBooks(b); setActiveTab('library'); }}
+                  />
+                </div>
+              )}
             </motion.div>
           ) : activeTab === 'stats' ? (
             <motion.div
@@ -50,6 +62,7 @@ export default function App() {
             >
               <StatsTab
                 books={books}
+                setBooks={setBooks}
                 onSwitchToScan={() => setActiveTab('scan')}
                 onOpenLibrary={() => setActiveTab('library')}
               />

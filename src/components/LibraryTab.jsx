@@ -1,10 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Book, Search, Trash2, Filter, SortAsc, BookOpen, Edit3, X, ChevronRight, HandHelping } from 'lucide-react';
+import { Book, Search, Trash2, Filter, SortAsc, BookOpen, Edit3, X, ChevronRight, HandHelping, Star, MapPin, BookCheck, BookOpenText, BookmarkPlus } from 'lucide-react';
 import { updateBookInLibrary, removeBookFromLibrary } from '../services/isbnService';
 import { CoverImage } from './CoverImage';
 import { BackupPanel } from './BackupPanel';
 import { LoanPanel } from './LoanPanel';
+import { MyBookPanel } from './MyBookPanel';
+import { CoverPicker } from './CoverPicker';
+import { DemoButton, DemoBanner } from './DemoLibrary';
+import { READING_STATUSES } from '../services/readingService';
 import { isLent, isOverdue } from '../services/loanService';
 
 // Some catalogs return books without an author, genre etc.
@@ -38,10 +42,14 @@ export function LibraryTab({ books, setBooks, onSwitchToScan }) {
           text(book.title).toLowerCase().includes(term) ||
           text(book.author).toLowerCase().includes(term) ||
           (isbnTerm && text(book.isbn).toLowerCase().replace(/[^0-9x]/g, '').includes(isbnTerm)) ||
-          text(book.genre).toLowerCase().includes(term);
+          text(book.genre).toLowerCase().includes(term) ||
+          text(book.location).toLowerCase().includes(term) ||
+          text(book.note).toLowerCase().includes(term);
 
         const matchesGenre = selectedGenre === 'ALL' ||
-          (selectedGenre === 'LENT' ? isLent(book) : book.genre === selectedGenre);
+          (selectedGenre === 'LENT' ? isLent(book)
+            : selectedGenre.startsWith('STATUS:') ? book.readingStatus === selectedGenre.slice(7)
+              : book.genre === selectedGenre);
 
         return matchesSearch && matchesGenre;
       })
@@ -54,6 +62,8 @@ export function LibraryTab({ books, setBooks, onSwitchToScan }) {
           return text(a.author).localeCompare(text(b.author), 'cs');
         } else if (sortBy === 'date') {
           return new Date(b.addedAt || 0) - new Date(a.addedAt || 0);
+        } else if (sortBy === 'rating') {
+          return (b.rating || 0) - (a.rating || 0) || text(a.title).localeCompare(text(b.title), 'cs');
         }
         return 0;
       });
@@ -69,10 +79,19 @@ export function LibraryTab({ books, setBooks, onSwitchToScan }) {
   };
 
   const lentCount = books.filter(isLent).length;
+  const statusCounts = READING_STATUSES
+    .map(s => ({ ...s, count: books.filter(b => b.readingStatus === s.id).length }))
+    .filter(s => s.count > 0);
 
-  const handleLoanChange = (updatedBook) => {
-    setBooks(updateBookInLibrary(updatedBook));
-    setSelectedBook(updatedBook);
+  // Lending, reading status, rating, note, own cover... saved straight away
+  const handleBookChange = (updatedBook) => {
+    try {
+      setBooks(updateBookInLibrary(updatedBook));
+      setSelectedBook(updatedBook);
+    } catch (err) {
+      console.warn('Saving failed:', err);
+      alert('Změnu se nepodařilo uložit – v prohlížeči došlo místo. Zkus odebrat některé vlastní obálky nebo stáhnout zálohu.');
+    }
   };
 
   const handleSaveEdit = () => {
@@ -108,6 +127,8 @@ export function LibraryTab({ books, setBooks, onSwitchToScan }) {
           Naskenovat novou knihu
         </button>
       </div>
+
+      <DemoBanner books={books} setBooks={setBooks} />
 
       {/* Backup / restore */}
       <BackupPanel books={books} setBooks={setBooks} />
@@ -148,6 +169,7 @@ export function LibraryTab({ books, setBooks, onSwitchToScan }) {
               <option value="author">Podle Autora</option>
               <option value="title">Podle Názvu</option>
               <option value="date">Nejnověji přidané</option>
+              <option value="rating">Nejlépe hodnocené</option>
             </select>
           </div>
         </div>
@@ -180,6 +202,19 @@ export function LibraryTab({ books, setBooks, onSwitchToScan }) {
                 Půjčené ({lentCount})
               </button>
             )}
+            {statusCounts.map(s => (
+              <button
+                key={s.id}
+                onClick={() => setSelectedGenre(`STATUS:${s.id}`)}
+                className={`text-xs px-3 py-1 rounded-full whitespace-nowrap transition cursor-pointer touch-manipulation min-h-[30px] ${
+                  selectedGenre === `STATUS:${s.id}`
+                    ? 'bg-white text-black font-medium'
+                    : 'bg-black text-zinc-300 hover:text-white border border-zinc-700'
+                }`}
+              >
+                {s.label} ({s.count})
+              </button>
+            ))}
             {genres.map(genre => (
               <button
                 key={genre}
@@ -211,12 +246,15 @@ export function LibraryTab({ books, setBooks, onSwitchToScan }) {
               ? 'Zkus vyhledat jiný název nebo zrušit filtry.'
               : 'Zatím nemáte naskenované žádné knihy. Přejděte na záložku skenování a přidejte svoji první knížku!'}
           </p>
-          <button
-            onClick={onSwitchToScan}
-            className="mt-2 bg-wine-700 hover:bg-wine-600 text-white font-medium text-xs sm:text-sm py-2 px-4 rounded-xl transition inline-block cursor-pointer touch-manipulation min-h-[40px]"
-          >
-            Skenovat knihu
-          </button>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-2">
+            <button
+              onClick={onSwitchToScan}
+              className="bg-wine-700 hover:bg-wine-600 text-white font-medium text-xs sm:text-sm py-2 px-4 rounded-xl transition inline-block cursor-pointer touch-manipulation min-h-[40px]"
+            >
+              Skenovat knihu
+            </button>
+            {books.length === 0 && <DemoButton books={books} setBooks={setBooks} />}
+          </div>
         </motion.div>
       ) : (
         <div className="flex flex-col gap-2.5">
@@ -269,6 +307,28 @@ export function LibraryTab({ books, setBooks, onSwitchToScan }) {
                       <p className={`text-[11px] font-medium truncate flex items-center gap-1 ${isOverdue(book) ? 'text-red-400' : 'text-amber-400'}`}>
                         <HandHelping size={12} className="shrink-0" />
                         {isOverdue(book) ? 'Po termínu' : 'Půjčeno'}: {book.loan.to}
+                      </p>
+                    )}
+                    {(book.rating || book.readingStatus || book.location) && (
+                      <p className="text-[11px] text-zinc-500 truncate flex items-center gap-2">
+                        {book.rating > 0 && (
+                          <span className="flex items-center gap-0.5 text-amber-400 shrink-0" aria-label={`Hodnocení ${book.rating} z 5`}>
+                            <Star size={11} className="fill-amber-400" />{book.rating}
+                          </span>
+                        )}
+                        {book.readingStatus && (
+                          <span className="flex items-center gap-1 shrink-0">
+                            {book.readingStatus === 'read' ? <BookCheck size={12} className="text-emerald-500" />
+                              : book.readingStatus === 'reading' ? <BookOpenText size={12} className="text-sky-400" />
+                                : <BookmarkPlus size={12} />}
+                            {READING_STATUSES.find(s => s.id === book.readingStatus)?.label}
+                          </span>
+                        )}
+                        {book.location && (
+                          <span className="flex items-center gap-0.5 truncate min-w-0">
+                            <MapPin size={11} className="shrink-0" />{book.location}
+                          </span>
+                        )}
                       </p>
                     )}
                   </div>
@@ -406,13 +466,16 @@ export function LibraryTab({ books, setBooks, onSwitchToScan }) {
                 /* Display Detail Card */
                 <div className="space-y-5 text-left pt-1">
                   <div className="flex flex-row gap-3.5 sm:gap-5 items-start">
-                    <div className="w-24 h-36 sm:w-28 sm:h-40 bg-black border border-wine-800 rounded-xl flex-shrink-0 overflow-hidden flex items-center justify-center relative shadow-md">
-                      <CoverImage
-                        src={selectedBook.coverUrl}
-                        isbn={selectedBook.isbn}
-                        alt={selectedBook.title}
-                        iconSize={30}
-                      />
+                    <div className="flex flex-col gap-1.5 flex-shrink-0">
+                      <div className="w-24 h-36 sm:w-28 sm:h-40 bg-black border border-wine-800 rounded-xl overflow-hidden flex items-center justify-center relative shadow-md">
+                        <CoverImage
+                          src={selectedBook.coverUrl}
+                          isbn={selectedBook.isbn}
+                          alt={selectedBook.title}
+                          iconSize={30}
+                        />
+                      </div>
+                      <CoverPicker book={selectedBook} onChange={handleBookChange} />
                     </div>
 
                     <div className="flex-1 space-y-1.5 min-w-0 pr-6 sm:pr-0">
@@ -444,7 +507,9 @@ export function LibraryTab({ books, setBooks, onSwitchToScan }) {
                     </p>
                   </div>
 
-                  <LoanPanel key={selectedBook.id} book={selectedBook} books={books} onChange={handleLoanChange} />
+                  <MyBookPanel key={`my-${selectedBook.id}`} book={selectedBook} books={books} onChange={handleBookChange} />
+
+                  <LoanPanel key={selectedBook.id} book={selectedBook} books={books} onChange={handleBookChange} />
 
                   <div className="flex gap-2.5 pt-1">
                     <button
