@@ -150,3 +150,32 @@ export function findGoogleCover(isbnRaw) {
   inFlight.set(isbn, promise);
   return promise;
 }
+
+// --- Own cover photo -------------------------------------------------------------
+
+export function isCustomCover(url) {
+  return String(url || '').startsWith('data:image/');
+}
+
+/**
+ * Turn a photo of the cover into a small JPEG data URL that is saved with the book
+ * (about 20-40 kB, so a few hundred covers still fit in the browser's storage).
+ */
+export async function makeCoverDataUrl(file, { maxHeight = 420, quality = 0.75 } = {}) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, maxHeight / img.naturalHeight, (maxHeight * 0.8) / img.naturalWidth);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', quality);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { ChartColumn, BookOpen, FileText, Users, HandHelping, TriangleAlert, Library } from 'lucide-react';
+import { ChartColumn, BookOpen, FileText, BookCheck, HandHelping, TriangleAlert, Library, Star } from 'lucide-react';
 import { daysOverdue, formatDate } from '../services/loanService';
 import { computeStats, knihLabel } from '../services/statsService';
+import { DemoButton } from './DemoLibrary';
 
 function Tile({ icon: Icon, label, value, note }) {
   return (
@@ -75,7 +76,7 @@ function Columns({ data, valueLabel }) {
   );
 }
 
-export function StatsTab({ books, onSwitchToScan, onOpenLibrary }) {
+export function StatsTab({ books, setBooks, onSwitchToScan, onOpenLibrary }) {
   const s = useMemo(() => computeStats(books), [books]);
 
   if (!books.length) {
@@ -84,12 +85,15 @@ export function StatsTab({ books, onSwitchToScan, onOpenLibrary }) {
         <ChartColumn size={40} className="text-wine-600 mx-auto" />
         <h1 className="text-2xl font-extrabold text-white">Zatím žádné statistiky</h1>
         <p className="text-sm text-zinc-400">Naskenuj pár knih a tady uvidíš, co máš v knihovně za poklady.</p>
-        <button
-          onClick={onSwitchToScan}
-          className="bg-wine-700 hover:bg-wine-600 text-white font-semibold py-2.5 px-5 rounded-xl transition text-sm cursor-pointer min-h-[44px]"
-        >
-          Naskenovat knihu
-        </button>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
+          <button
+            onClick={onSwitchToScan}
+            className="bg-wine-700 hover:bg-wine-600 text-white font-semibold py-2.5 px-5 rounded-xl transition text-sm cursor-pointer min-h-[44px]"
+          >
+            Naskenovat knihu
+          </button>
+          <DemoButton books={books} setBooks={setBooks} className="min-h-[44px]" />
+        </div>
       </div>
     );
   }
@@ -107,9 +111,14 @@ export function StatsTab({ books, onSwitchToScan, onOpenLibrary }) {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-        <Tile icon={BookOpen} label="Knih" value={s.total} note={`letos přidáno ${addedThisYear}`} />
+        <Tile icon={BookOpen} label="Knih" value={s.total} note={`${s.authorCount} autorů · letos přidáno ${addedThisYear}`} />
         <Tile icon={FileText} label="Stran celkem" value={s.pages.toLocaleString('cs-CZ')} note={s.pages ? `≈ ${Math.round(s.pages / 30).toLocaleString('cs-CZ')} dní čtení po 30 str.` : 'počet stran chybí'} />
-        <Tile icon={Users} label="Autorů" value={s.authorCount} />
+        <Tile
+          icon={BookCheck}
+          label="Přečteno"
+          value={s.read}
+          note={s.read ? `${Math.round((s.read / s.total) * 100)} % knihovny · letos ${s.readThisYear}` : 'označ v detailu knihy'}
+        />
         <Tile
           icon={HandHelping}
           label="Půjčeno"
@@ -148,6 +157,45 @@ export function StatsTab({ books, onSwitchToScan, onOpenLibrary }) {
         {s.authors.length > 0 && (
           <Card title="Nejčastější autoři">
             <RankBars rows={s.authors} />
+          </Card>
+        )}
+
+        {(s.read > 0 || s.reading.length > 0 || s.topRated.length > 0) && (
+          <Card title="Čtení">
+            <div className="space-y-4">
+              <div>
+                <div className="flex justify-between text-xs mb-1.5">
+                  <span className="text-zinc-300">Přečteno {s.read} z {s.total}</span>
+                  <span className="text-zinc-500">{s.wantCount > 0 && `${s.wantCount} chci číst`}</span>
+                </div>
+                <div className="h-2.5 rounded-[4px] bg-zinc-900 overflow-hidden" title={`Přečteno ${s.read} z ${s.total}`}>
+                  <div className="h-full rounded-r-[4px] bg-wine-600" style={{ width: `${(s.read / s.total) * 100}%` }} />
+                </div>
+              </div>
+              {s.reading.length > 0 && (
+                <div>
+                  <span className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Právě čtu</span>
+                  {s.reading.map(b => (
+                    <p key={b.id} className="text-sm text-white truncate">{b.title} <span className="text-zinc-500">· {b.author}</span></p>
+                  ))}
+                </div>
+              )}
+              {s.topRated.length > 0 && (
+                <div>
+                  <span className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">
+                    Nejlépe hodnocené{s.avgRating && ` · průměr ${s.avgRating.toFixed(1).replace('.', ',')} ★`}
+                  </span>
+                  {s.topRated.map(b => (
+                    <p key={b.id} className="text-sm text-white truncate flex items-center gap-1.5">
+                      <span className="flex items-center gap-0.5 text-amber-400 text-xs shrink-0">
+                        <Star size={12} className="fill-amber-400" />{b.rating}
+                      </span>
+                      <span className="truncate">{b.title}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
           </Card>
         )}
 

@@ -70,7 +70,17 @@ export function computeStats(books, now = new Date()) {
 
   const lent = books.filter(isLent).sort((a, b) => daysOverdue(b, now) - daysOverdue(a, now));
 
+  // Reading
+  const read = books.filter(b => b.readingStatus === 'read');
+  const rated = books.filter(b => b.rating > 0);
+
   return {
+    read: read.length,
+    readThisYear: read.filter(b => b.readAt && new Date(b.readAt).getFullYear() === now.getFullYear()).length,
+    reading: books.filter(b => b.readingStatus === 'reading'),
+    wantCount: books.filter(b => b.readingStatus === 'want').length,
+    avgRating: rated.length ? rated.reduce((s, b) => s + b.rating, 0) / rated.length : null,
+    topRated: [...rated].sort((a, b) => b.rating - a.rating || String(a.title).localeCompare(String(b.title), 'cs')).slice(0, 3),
     total: books.length,
     pages: pages.reduce((s, n) => s + n, 0),
     authorCount: new Set(authors.map(a => a.toLowerCase())).size,
